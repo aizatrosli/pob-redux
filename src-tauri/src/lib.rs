@@ -7,6 +7,7 @@ mod game_data;
 mod tree_art;
 mod mcp;
 mod tools;
+mod lab_chain;
 mod lab_tools;
 mod library;
 mod ai;
@@ -18,14 +19,19 @@ mod mobalytics;
 mod maxroll;
 mod character;
 mod ggg;
-mod ninja;
 mod links;
+mod link_handler;
 mod diagnostics;
 mod game;
 mod trade;
 mod assistant;
+mod item_window;
+mod tab_window;
 mod threads;
+mod tts;
 mod voice;
+mod wake;
+mod web;
 
 use std::sync::Arc;
 
@@ -437,6 +443,19 @@ fn read_tree_json(state: State<'_, AppState>, version: String) -> Result<String,
     std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+#[tauri::command]
+fn read_tree_keywords(state: State<'_, AppState>, version: String) -> Result<Option<String>, String> {
+    if !version.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err("invalid tree version".into());
+    }
+    let path = state.pob_root().join("TreeData").join(&version).join("keywords.json");
+    match std::fs::read_to_string(&path) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 #[derive(Serialize)]
 pub(crate) struct BuildEntry {
     pub(crate) path: String,
@@ -582,16 +601,6 @@ async fn share_build_code(state: State<'_, AppState>, site: String, code: String
 #[tauri::command]
 async fn mobalytics_resolve(url: String) -> Result<mobalytics::Resolved, String> {
     mobalytics::resolve(&url).await
-}
-
-#[tauri::command]
-async fn ninja_characters(state: State<'_, AppState>, account: String) -> Result<ninja::CharacterList, String> {
-    ninja::list(state.game(), &account).await
-}
-
-#[tauri::command]
-async fn ninja_character_code(state: State<'_, AppState>, account: String, character: String, league: String) -> Result<String, String> {
-    ninja::build_code(state.game(), &account, &character, &league).await
 }
 
 /// Resolve a Maxroll build guide or planner to the PoB links it offers.
@@ -1247,6 +1256,9 @@ fn take_open_link(state: State<'_, AppState>) -> Option<links::Link> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if link_handler::installer_step() {
+        return;
+    }
     // A link clicked while an instance runs goes to that instance, and this process stops.
     if let Some(raw) = std::env::args().skip(1).find(|a| links::parse(a).is_some()) {
         if links::hand_off(&raw) {
@@ -1293,12 +1305,10 @@ pub fn run() {
             spawn_pool_reaper(app.handle().clone());
             app.manage(ai::AiState::new(&app.handle().clone()));
             app.manage(agent::AgentState::new(&app.handle().clone()));
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                agent::statuses(&handle, false, None).await;
-            });
             app.manage(decide::DecideState::new(&app.handle().clone()));
             app.manage(voice::VoiceState::new());
+            app.manage(wake::WakeState::default());
+            app.manage(tts::TtsState::default());
             app.manage(ggg::GggState::default());
             // POB_REDUX_MCP=<port> brings the MCP server up at launch (scripts, tests)
             if let Some(port) = std::env::var("POB_REDUX_MCP").ok().and_then(|v| v.parse::<u16>().ok()) {
@@ -1326,6 +1336,8 @@ pub fn run() {
             set_builds_dir,
             update_method,
             take_open_link,
+            link_handler::link_handlers,
+            link_handler::set_link_handler,
             session_info,
             export_diagnostics,
             diagnostics::log_frontend,
@@ -1339,11 +1351,14 @@ pub fn run() {
             tree_art::tree_art_retry,
             game_data::game_data_status,
             read_tree_json,
+            read_tree_keywords,
             list_builds,
             list_game_builds,
             read_text_file,
             write_text_file,
             fetch_build_code,
+            lab_chain::lab_chain_build,
+            lab_chain::lab_chain_score,
             mobalytics_resolve,
             maxroll_resolve,
             ggg::ggg_account,
@@ -1353,8 +1368,6 @@ pub fn run() {
             ggg::ggg_characters,
             ggg::ggg_character,
             ggg::ggg_trade_request,
-            ninja_characters,
-            ninja_character_code,
             save_game_build_files,
             share_build_code,
             set_game_build_meta,
@@ -1404,12 +1417,34 @@ pub fn run() {
             voice::voice_start,
             voice::voice_stop,
             voice::voice_cancel,
+            wake::wake_status,
+            wake::wake_start,
+            wake::wake_stop,
+            wake::wake_resume,
+            wake::wake_cancel,
+            wake::wake_setup_start,
+            wake::wake_setup_cancel,
+            wake::wake_setup_next,
+            wake::wake_setup_save,
+            wake::wake_profile_reset,
+            wake::wake_transcribe,
+            tts::tts_status,
+            tts::tts_install,
+            tts::tts_voice_install,
+            tts::tts_remove,
+            tts::tts_speak,
+            tts::tts_stop,
             trade::trade_window_open,
             assistant::assistant_window_open,
             assistant::assistant_window_close,
             assistant::main_window_focus,
             assistant::chat_handoff_put,
             assistant::chat_handoff_take,
+            item_window::item_window_open,
+            item_window::item_window_close,
+            item_window::item_window_current,
+            tab_window::tab_window_open,
+            tab_window::tab_window_close,
             threads::threads_list,
             threads::thread_load,
             threads::thread_save,
@@ -1422,10 +1457,19 @@ pub fn run() {
                 if label == "main" {
                     trade::close(app);
                     assistant::close(app);
+                    item_window::close(app);
+                    tab_window::close_all(app);
                 }
                 // Closed by its own button, the OS or a crash: the main window docks the conversation back.
                 if label == assistant::LABEL {
                     let _ = app.emit_to("main", "assistant:closed", ());
+                }
+                // A torn-off Items tab follows the item window too.
+                if label == item_window::LABEL {
+                    let _ = app.emit("item-window:closed", ());
+                }
+                if let Some(view) = tab_window::view_of(label) {
+                    let _ = app.emit_to("main", "tab-window:closed", view);
                 }
             }
             if let tauri::RunEvent::Exit = event {

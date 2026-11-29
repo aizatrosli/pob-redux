@@ -89,7 +89,8 @@ An optional chat panel that answers questions about the open build and can chang
 both games; Path of Exile 1 support is new and marked beta. Open it from the chat icon in the status bar or with Ctrl+L. It runs
 through a coding agent on your computer, signed in to your own plan: Claude Code, Codex, GitHub Copilot, Cursor,
 Grok, Kimi Code, OpenCode or Google Antigravity (which the app downloads for you). It can also use a model
-you run with Ollama.
+you run with Ollama, or any OpenAI-compatible server such as LiteLLM, llama-swap or LM Studio, with an optional
+API key.
 
 Sign in once with the agent's own command (for example `claude auth login` or `codex login`); Antigravity signs in
 with Google from Settings > Assistant. The app never sees
@@ -171,6 +172,24 @@ Built with [LuaJIT](https://luajit.org) through [mlua](https://github.com/mlua-r
 [AI SDK](https://ai-sdk.dev) for the assistant.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/).
+
+- Committers and reviewers: [members of the pobredux team](https://github.com/orgs/pobredux/people)
+- Approvers: [owners of the pobredux team](https://github.com/orgs/pobredux/people?query=role%3Aowner)
+
+We sign the Windows installer and the program it installs, and only files built from this
+repository. The [release workflow](.github/workflows/windows.yml) builds them on GitHub-hosted runners,
+and an approver checks each signing request by hand. The full policy is at
+[pobredux.com/code-signing](https://pobredux.com/code-signing).
+
+## Privacy
+
+PoB Redux sends no analytics, telemetry or crash reports. The
+[privacy policy](https://pobredux.com/privacy) lists every service the app contacts and when.
 
 ## Licence
 

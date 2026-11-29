@@ -117,6 +117,10 @@ export function readTreeJson(version: string): Promise<string> {
   return invoke<string>("read_tree_json", { version });
 }
 
+export function readTreeKeywords(version: string): Promise<string | null> {
+  return invoke<string | null>("read_tree_keywords", { version });
+}
+
 export function readTextFile(path: string): Promise<string> {
   return invoke<string>("read_text_file", { path });
 }
@@ -238,6 +242,22 @@ export function revealLogs(): Promise<string> {
   return invoke<string>("reveal_logs");
 }
 
+export interface LinkHandler {
+  scheme: "pob" | "pob2";
+  game: "poe1" | "poe2";
+  owner: "redux" | "other" | "none";
+  app: string | null;
+}
+
+/** Empty outside Windows, where the system decides which app opens links. */
+export function linkHandlers(): Promise<LinkHandler[]> {
+  return invoke<LinkHandler[]>("link_handlers");
+}
+
+export function setLinkHandler(scheme: LinkHandler["scheme"], on: boolean): Promise<LinkHandler[]> {
+  return invoke<LinkHandler[]>("set_link_handler", { scheme, on });
+}
+
 /** Opens an http(s) link in the user's browser. */
 export function openUrl(url: string): Promise<void> {
   return invoke<void>("open_link", { url });
@@ -325,7 +345,7 @@ export interface TradeResult {
   weight: number;
   /** Weighted mean of `stats`, in percent. */
   score: number | null;
-  stats: { label: string; stat: string; change: number }[];
+  stats: { label: string; stat: string; change: number; weight: number }[];
 }
 
 export interface TradeLive {
@@ -407,26 +427,27 @@ export interface TradeQueryOptions extends TradeTarget {
   blockedMods?: TradeModFilter[];
 }
 
-export interface NinjaCharacter {
-  name: string;
-  className: string | null;
-  level: number;
+export interface WeightedTradeLinkOptions {
+  item_text: string;
+  slot: string;
   league: string;
-  leagueUrl: string;
-  updated: string | null;
-  isCurrent: boolean;
-  /** "listed" when poe.ninja has the build; otherwise its reason: "belowCutoff", "leagueEnded", "inactive", "notFetched" or "unlisted". */
-  status: string;
-  minLevel: number | null;
+  max_price: number;
+  currency: string;
+  realm?: "pc" | "xbox" | "sony" | "poe2";
+  stat_weights?: TradeWeight[];
+  status?: string;
+  max_level?: number;
+  sockets?: number;
+  links?: number;
 }
 
-/** `account` comes back as poe.ninja spells it. */
-export function ninjaCharacters(account: string): Promise<{ account: string; characters: NinjaCharacter[] }> {
-  return invoke<{ account: string; characters: NinjaCharacter[] }>("ninja_characters", { account });
-}
-
-export function ninjaCharacterCode(account: string, character: string, league: string): Promise<string> {
-  return invoke<string>("ninja_character_code", { account, character, league });
+export interface SavedBuildFile {
+  ok: boolean;
+  path: string;
+  unsaved: boolean;
+  generation: number;
+  rev: number;
+  snapshot: { xml: string; fileModified: number | null; unsaved: boolean };
 }
 
 export interface MaxrollPobLink {
@@ -853,6 +874,10 @@ export interface GemInfo {
   countable: boolean;
   /** PoE1 Vaal gems: the Vaal skill and its base skill, each switched on or off on its own. */
   globalEffects?: { index: 1 | 2; name: string; enabled: boolean }[] | null;
+  corrupted?: boolean;
+  corruptLevel?: number;
+  /** PoE2 active skill gems the player socketed; PoE1 has no per-gem corruption. */
+  corruptible?: boolean;
   errMsg: string | null;
   /** Set when the game hands the skill out (a weapon's default attack, Raise Shield, a unique's skill): says what it comes with. */
   granted: string | null;
@@ -897,6 +922,12 @@ export interface SocketGroup {
   enabled: boolean;
   includeInFullDPS: boolean;
   slot: string | null;
+  /** False when the group sits in the inactive weapon set, which PoB skips. */
+  slotEnabled: boolean;
+  /** PoE1: the socket line of the item in `slot`; null in PoE2, for granted groups, or with no item there. */
+  itemSockets: { text: string | null; socketable: boolean; canOptimise: boolean } | null;
+  /** PoE1: the item's imbued support as it applies to this group; null in PoE2 and for granted groups. */
+  imbued: { name: string | null; gemId: string | null; color: string | null; editable: boolean } | null;
   source: string | null;
   /** How many copies of an item-granted group apply; null when the player socketed it. */
   groupCount: number | null;
@@ -922,6 +953,8 @@ export interface Skills {
   mainSocketGroup: number | null;
   skillSets: SkillSetInfo[];
   activeSkillSet: number | null;
+  /** PoE1: PoB's "Socketed in" choices with the item equipped in each; null in PoE2. */
+  socketSlots: { slot: string; label: string; item: string | null }[] | null;
 }
 
 export interface GemSearchRow {
@@ -1110,6 +1143,8 @@ export interface GearOptResult {
   ms: number;
 }
 
+export type ItemDbName = "unique" | "rare" | "viscera";
+
 export interface SlotInfo {
   slot: string;
   label: string | null;
@@ -1118,6 +1153,7 @@ export interface SlotInfo {
   itemRarity: string | null;
   nodeId: number | null;
   weaponSet: number | null;
+  group?: "wickerman" | null;
   shown: boolean;
   inactive: boolean;
   /** Flask and charm slots only: PoB applies the item's effect only while this is true. */
@@ -1613,7 +1649,7 @@ export interface CompareLoadout {
   socketGroups: { index: number; label: string; active: boolean }[];
 }
 
-export type BuySimilarTarget = { itemId: number } | { slot: string; side: "mine" | "theirs" };
+export type BuySimilarTarget = { itemId: number } | { slot: string; side: "mine" | "theirs" } | { raw: string; slot: string };
 
 export interface BuySimilarInfo {
   name: string;
@@ -1787,14 +1823,15 @@ export const engine = {
       buildPath: string;
     }>("version"),
   newBuild: (name?: string) => call<BuildInfo>("new_build", { name }),
-  loadBuildXml: (xml: string, name?: string, path?: string) => call<BuildInfo>("load_build_xml", { xml, name, path }),
+  loadBuildXml: (xml: string, name?: string, path?: string, snapshot?: { fileModified?: number | null; unsaved?: boolean }) =>
+    call<BuildInfo>("load_build_xml", { xml, name, path, ...snapshot }),
   loadBuildCode: (code: string, name?: string) => call<BuildInfo>("load_build_code", { code, name }),
   /** Which game a share code belongs to, without loading it. */
   codeGame: (code: string) => call<{ game: "poe1" | "poe2" | null }>("code_game", { code }),
   loadBuildFile: (path: string) => call<BuildInfo>("load_build_file", { path }),
-  saveBuildXml: () => call<{ xml: string }>("save_build_xml"),
+  saveBuildXml: () => call<{ xml: string; fileModified: number | null; unsaved: boolean }>("save_build_xml"),
   saveBuildCode: () => call<{ code: string }>("save_build_code"),
-  saveBuildFile: (path?: string) => call<{ ok: boolean; path: string; unsaved: boolean }>("save_build_file", path ? { path } : undefined),
+  saveBuildFile: (path?: string) => call<SavedBuildFile>("save_build_file", { path, snapshot: true }),
   /** Rename the open build; a saved build's file moves with it. */
   setBuildName: (name: string) => call<BuildInfo>("set_build_name", { name }),
   getBuild: () => call<BuildInfo>("get_build"),
@@ -1835,6 +1872,7 @@ export const engine = {
   socketNodes: (id: number, radiusIndex: number) =>
     call<{ id: number; radiusIndex: number | null; nodes: number[] }>("socket_nodes", { id, radiusIndex }),
   powerStats: () => call<{ stats: PowerStat[] }>("power_stats"),
+  powerStatValues: (stats: string[]) => call<{ values: Record<string, number | null> }>("power_stat_values", { stats }),
   treePower: (stat: string | null, maxDepth: number | null) => call<TreePower>("tree_power", { stat, maxDepth }),
   treePowerStart: (stat: string | null, maxDepth: number | null) =>
     call<{ done: boolean; progress: number }>("tree_power_start", { stat, maxDepth }),
@@ -1861,7 +1899,7 @@ export const engine = {
     call<Skills>("add_gem", { groupIndex, gemId, level, quality }),
   removeGem: (groupIndex: number, gemIndex: number) => call<Skills>("remove_gem", { groupIndex, gemIndex }),
   moveGem: (groupIndex: number, from: number, to: number) => call<Skills>("move_gem", { groupIndex, from, to }),
-  gemSearch: (opts: { groupIndex?: number; query?: string; onlySupports?: boolean; limit?: number; sortByDps?: boolean }) =>
+  gemSearch: (opts: { groupIndex?: number; query?: string; onlySupports?: boolean; limit?: number; sortByDps?: boolean; imbued?: boolean }) =>
     call<{ gems: GemSearchRow[]; total: number; truncated: boolean; baseDps: number | null }>("gem_search", opts),
   getSkillsOptions: () => call<SkillsOptions>("get_skills_options"),
   setSkillsOptions: (patch: Partial<SkillsOptions>) => call<SkillsOptions>("set_skills_options", patch),
@@ -1882,10 +1920,13 @@ export const engine = {
   deleteSkillSet: (id: number) => call<Skills>("delete_skill_set", { id }),
   setSocketGroup: (index: number, patch: Partial<Pick<SocketGroup, "enabled" | "includeInFullDPS" | "label" | "slot" | "mainActiveSkill" | "groupCount">>) =>
     call<Skills>("set_socket_group", { index, ...patch }),
+  /** PoE1: pass no gemId to remove it. */
+  setImbuedSupport: (index: number, gemId?: string) => call<Skills>("set_imbued_support", { index, gemId }),
+  optimiseSockets: (index: number) => call<Skills>("optimise_sockets", { index }),
   setGem: (
     groupIndex: number,
     gemIndex: number,
-    patch: Partial<Pick<GemInfo, "level" | "quality" | "enabled" | "count">> & { enableGlobal1?: boolean; enableGlobal2?: boolean },
+    patch: Partial<Pick<GemInfo, "level" | "quality" | "enabled" | "count" | "corrupted" | "corruptLevel">> & { enableGlobal1?: boolean; enableGlobal2?: boolean },
   ) =>
     call<Skills>("set_gem", { groupIndex, gemIndex, ...patch }),
   listSlots: () => call<SlotsResponse>("list_slots"),
@@ -1896,10 +1937,17 @@ export const engine = {
   equipItem: (slot: string, itemId: number) => call<SlotsResponse>("equip_item", { slot, itemId }),
   setSlotActive: (slot: string, active: boolean) => call<SlotsResponse>("set_slot_active", { slot, active }),
   deleteItem: (itemId: number) => call<{ items: ItemInfo[] }>("delete_item", { itemId }),
-  itemDbList: (opts: { db: "unique" | "rare"; query?: string; type?: string; limit?: number; offset?: number }) =>
+  itemDbList: (opts: { db: ItemDbName; query?: string; type?: string; slot?: string; limit?: number; offset?: number }) =>
     call<{ items: ItemDbRow[]; total: number; offset: number; types: { type: string; count: number }[] }>("item_db_list", opts),
   statDifferences: (show?: boolean) => call<{ show: boolean }>("stat_differences", show === undefined ? undefined : { show }),
-  itemTooltip: (opts: { itemId?: number; db?: "unique" | "rare"; name?: string; raw?: string; slotName?: string | false }) =>
+  itemTooltip: (opts: {
+    itemId?: number;
+    db?: ItemDbName;
+    name?: string;
+    raw?: string;
+    craft?: { type: string; baseName: string; rarity: string; title?: string };
+    slotName?: string | false;
+  }) =>
     call<Tooltip & { rarity: string | null }>("item_tooltip", opts),
   prepareItemPreview: (raw: string, generation: number, normalise: boolean) =>
     call<{ raw?: string }>("item_prepare_preview", { raw, generation, normalise }),
@@ -1910,13 +1958,15 @@ export const engine = {
   itemModifierOptions: (target: ItemTarget, source: string, query: string, implicit = false) =>
     call<{ options: { id: string; label: string; level: number | null }[]; total: number }>("item_modifier_options", { ...target, source, query, implicit }),
   /** `variants`: one entry per pick, a variant's name, a substring of it, or its index. */
-  itemDbEquip: (db: "unique" | "rare", name: string, slotName?: string, variants?: (string | number)[]) =>
+  itemDbEquip: (db: ItemDbName, name: string, slotName?: string, variants?: (string | number)[]) =>
     call<{ ok: boolean; itemId: number; slot: string; itemName: string; variants: string[]; mods: string[] }>("item_db_equip", { db, name, slotName, variants }),
+  itemDbRaw: (db: ItemDbName, name: string) => call<{ raw: string }>("item_db_raw", { db, name }),
   itemRaw: (itemId: number) => call<{ raw: string }>("item_raw", { itemId }),
   itemEdit: (text: string, itemId?: number, generation?: number) => call<{ ok: boolean; itemId: number; name: string }>("item_edit", { text, itemId, generation }),
   setWeaponSet: (set: 1 | 2) => call<SlotsResponse>("set_weapon_set", { set }),
-  craftBases: () => call<{ types: string[]; bases: Record<string, CraftBase[]> }>("craft_bases"),
-  craftItem: (opts: { type: string; baseName: string; rarity?: string; title?: string; equip?: boolean }) =>
+  /** With `slot`, only bases that fit it; `noRare` lists types PoB crafts as Magic at most (flasks, charms). */
+  craftBases: (slot?: string) => call<{ types: string[]; bases: Record<string, CraftBase[]>; noRare: string[] }>("craft_bases", slot ? { slot } : undefined),
+  craftItem: (opts: { type: string; baseName: string; rarity?: string; title?: string; equip?: boolean; slotName?: string }) =>
     call<{ ok: boolean; itemId: number; name: string; crafted: boolean }>("craft_item", opts),
   itemAffixes: (itemId: number) => call<ItemAffixes>("item_affixes", { itemId }),
   itemAffixRolls: (target: ItemTarget, table: "prefixes" | "suffixes", index: number, seriesId: string) =>
@@ -1955,8 +2005,11 @@ export const engine = {
   getSharedItems: () => call<{ items: SharedItem[] }>("get_shared_items"),
   addSharedItem: (p: { itemId?: number; raw?: string }) => call<{ items: SharedItem[] }>("add_shared_item", p),
   removeSharedItem: (index: number) => call<{ items: SharedItem[] }>("remove_shared_item", { index }),
-  equipSharedItem: (index: number, slotName?: string) => call<unknown>("equip_shared_item", { index, slotName }),
+  equipSharedItem: (index: number, slotName?: string) =>
+    call<{ ok: boolean; itemId: number; slot: string; itemName: string }>("equip_shared_item", { index, slotName }),
   tradeSearchStart: (p: TradeQueryOptions) => call<{ started: boolean }>("trade_search_start", p),
+  weightedTradeLink: (p: WeightedTradeLinkOptions) =>
+    call<{ tradeUrl: string; itemName: string; slot: string; realm: string; league: string; maxPrice: number; currency: string }>("weighted_trade_link", p),
   tradeSearchStep: (steps?: number) => call<{ done: boolean }>("trade_search_step", { steps }),
   tradeSearchResult: () => call<{ query: string }>("trade_search_result"),
   /** `query` runs a generated search; `url` prices a pasted trade link. */
