@@ -30,7 +30,7 @@ macOS.
   order" restores them. Hover a stat for its breakdown; click to pin the breakdown, and click the
   stat again or **Close** to unpin it. While one is pinned, hovering another stat previews its
   breakdown after a short pause. The sidebar
-  collapses automatically on the Builds page and on tabs that do not use the build, such as Atlas,
+  collapses automatically on the Builds page and on views that do not use the build, such as Tools' Atlas,
   and restores on the other tabs unless it was already collapsed. The sidebar button in the title bar (Ctrl+B) hides and shows it; right-click the button
   or use the build menu for **Open sidebar in a window**, which moves the whole sidebar into its own
   window. That window's dock button, **Dock sidebar** on the button's menu, or clicking the button
@@ -317,7 +317,9 @@ app remembers which are collapsed. To move a panel, drag its header, or focus th
   option's name or stats. Clicking one opens a menu of its options with their stats, and the node is
   allocated with the option picked. Right-click an allocated one to choose another option; its tooltip
   says so.
-  A choose-one node on the path to another node takes its first option.
+  A choose-one node on the path to another node takes its first option. Nodes that belong to one option
+  (the Master at Arms Warband notables after Lessons in War) show only when that option is picked;
+  before a pick, blank placeholder nodes stand in for them.
 - Attribute keys (as in Path of Building): hold 1 or I (Intelligence), 2 or S (Strength) or 3 or D
   (Dexterity) while clicking or right-clicking an attribute node to allocate it as that attribute, or
   to switch an allocated one. Attribute nodes along the traced path get the held attribute too. The
@@ -358,8 +360,10 @@ in the library. The gem adder
 supports that cannot apply to the group's skill, and a **DPS** button that scores each support for
 the selected skill. The toolbar's support filters (support type, legacy gems) also apply to it. It
 lists the supports that can apply to the group's skill first, then active gems (for meta gems and
-gem swaps), then supports that cannot apply; an empty group lists active gems first. A group granted by an item
-or a passive lists supports only. The search matches names and tags ("support", "fire") and takes
+gem swaps), then supports that cannot apply; an empty group lists active gems first. In a group with a
+meta skill, the skills it can hold sort with the supports, and "Valid only" hides the rest. A group
+granted by an item or a passive lists supports only, unless its skill is a meta skill such as the
+Martial Artist's Hollow Form, which also lists the skills it can hold. The search matches names and tags ("support", "fire") and takes
 PoB's tag filters: `:support:fire` keeps gems with both tags, `:-aura` drops a tag, and `:active`,
 `:int`, `:str`, `:dex`, `:aoe` are short forms. In PoE1 a row
 under the label sets **Socketed in** (the item the group's gems sit in, so they get its "socketed
@@ -374,7 +378,11 @@ to fit the gems, and picks the item's **Imbued support** (one per item; set Sock
   what equipping it would change.
 - Column 1, Equipment: the game's inventory panel with weapon set I/II swap tabs above every slot
   picker; the magnifier is **Buy similar**; right-click a slot
-  for Add unique, Add template, Craft item…, Create regex… and Remove from slot. **Create regex…**
+  for Add unique, Add template, Craft item…, Create regex… and Remove from slot. Drag an equipped
+  item, or an item from the In build list, onto another slot or slot row to move it there (the two
+  items swap when each fits the other's slot); hold Ctrl (Option on macOS) while dropping to put a
+  copy there instead, such as a second identical dagger for dual wielding. Slots the item fits light
+  up while dragging; Esc cancels. **Create regex…**
   opens a dialog to build a 250-character in-game search regex for that slot's item base from PoB's
   live mod pool, with Rare/Stash mod-text mode, Magic crafting affix-name mode, optional non-explicit
   pools (Essence, Desecrated, Influenced, Veiled, Delve, Corrupted, Eldritch), one-click seeding from
@@ -437,11 +445,18 @@ items), with its value.
 
 ### Tools
 
-Two sub-tabs: **Optimize** and **Item regex**. The tab remembers the last one used, and Search has an
-entry for each.
+Sub-tabs **Optimize** and **Item regex**, then one for each plugin that is on (Settings > Plugins),
+such as **Atlas**. The tab remembers the last one used, and Search has an entry for each. Without a
+build, Tools still opens when a plugin that needs no build is on: Optimize and Item regex stay greyed
+out until a build loads.
 
 **Item regex** builds the same in-game search regex as Items' **Create regex…** for any item type and
-base, without an item in a slot. The list on the left holds saved regexes, kept for every build and
+base, without an item in a slot. Picks stay with their item type when the type changes, so one regex can
+cover several types, such as movement speed on boots and melee skill levels on daggers for levelling.
+The chips under the regex list every pick: with picks on another type each chip shows its type (click the
+type to open it again), and × removes the pick from any type. With picks from more than one type the regex
+matches an item that has any one of them, so the match mode is Any and the base and class filters are off.
+The list on the left holds saved regexes, kept for every build and
 separately for each game: click one to edit it (rename it in the field above the builder), **Copy**
 puts its regex on the clipboard, and the bin deletes it after a confirmation. **New regex** starts a
 blank one, and **Save** names it and adds it to the list. Saved regexes also show on Overview's **Saved
@@ -468,7 +483,7 @@ jewel socket row shows where that socket sits on your tree.
 
 ### Atlas
 
-Added by the Atlas planner plugin (Settings > Plugins); it opens without a build and plans the
+A Tools sub-tab added by the Atlas planner plugin (Settings > Plugins); it opens without a build and plans the
 atlas passive tree of the open game. Click a passive to take the path to it, and click a taken one
 to refund it. PoE1 allows 150 points. Hold Alt over a passive with options to pick one on the
 tree; the side panel's **Choices** list does the same. The bar holds the plan list (its menu has
@@ -496,7 +511,9 @@ has a **Timeline** to step through the plan and add named milestones. Plans save
   one off gives the links back to the previous app or Path of Building; plus "Open trade searches in
   the app").
 - **Appearance**: theme (System, Dark, Light, Wraeclast, Abyss, Breach, Ritual, Delirium, Ezomyr,
-  Harvest, Wildwood, Kingsmarch), cursor, contrast, interface scale (Ctrl+= and Ctrl+- change it,
+  Harvest, Wildwood, Kingsmarch), cursor, contrast, **Font** (Figtree, the default; the system font;
+  or a custom font: choose a .ttf, .otf, .woff or .woff2 file under **Font file**, and **Remove**
+  goes back to Figtree; numbers always stay in Figtree), interface scale (Ctrl+= and Ctrl+- change it,
   Ctrl+0 resets it), "Always show tabs as icons", **Tabs** (which tabs the bar shows; **Pages** while
   the custom layout is on), and **Custom layout** (pages of views side by side, with **Reset pages**,
   then **Snap dividers** while it is on; see Custom layout under Tabs).
@@ -539,8 +556,8 @@ has a **Timeline** to step through the plan and add named milestones. Plans save
   for connecting a client. "Ask before a tool discards work" (on by default) makes tools that replace
   the open build or delete part of it ask first; a client may still ask on its own.
 - **Plugins**: optional features, each off until switched on. Switching one on downloads its files
-  for the open game and adds its tabs, such as Atlas for the Atlas planner; switching it off removes
-  those files and tabs but keeps the plans or other work it saved.
+  for the open game and adds its sub-tabs to Tools, such as Atlas for the Atlas planner; switching it
+  off removes those files and sub-tabs but keeps the plans or other work it saved.
 - **Experimental**: decision models, the Squire panel and the Mercenary panel.
 - **About**: **Updates** (version, **Check for updates**, then Update and Restart; the app also
   checks once shortly after start) and **Diagnostics** (engine state and boot time, scoring workers,

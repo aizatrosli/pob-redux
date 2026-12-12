@@ -1904,10 +1904,12 @@ M.get_tree_state = function()
 		}
 	end
 	local unsupported = {}
+	local variantHidden = array({})
 	for id, node in pairs(spec.nodes) do
 		local tnode = spec.tree.nodes[id]
 		local nc = M._nc.nodeLines(node)
 		if #nc > 0 then unsupported[tostring(id)] = strArray(nc) end
+		if nodeUtil.variantHidden(spec, node) then variantHidden[#variantHidden + 1] = id end
 		if node.alloc then
 			alloc[#alloc + 1] = id
 			local set = weaponSetNodes[node.allocMode or 0]
@@ -1930,6 +1932,7 @@ M.get_tree_state = function()
 		end
 	end
 	table.sort(alloc)
+	table.sort(variantHidden)
 	table.sort(weaponSetNodes[1])
 	table.sort(weaponSetNodes[2])
 	local sockets = array({})
@@ -2072,6 +2075,7 @@ M.get_tree_state = function()
 		pointsAvailableMax = math.max(0, level - 1) + questHigh + extraHigh,
 		ascendancyPointsAvailable = 8,
 		overrides = overrides,
+		variantHidden = variantHidden,
 		sockets = sockets,
 		dynamicNodes = dynamic,
 		dynamicGroups = dynamicGroups,
@@ -2170,6 +2174,10 @@ function nodeUtil.variantOptions(node)
 	end
 	local chosen = spec.hashOverrides and spec.hashOverrides[node.id]
 	return out, opt(chosen and chosen.variantEffectId)
+end
+
+function nodeUtil.variantHidden(spec, node)
+	return node.variantRequirement ~= nil and spec.IsNodeVariantVisible ~= nil and not spec:IsNodeVariantVisible(node)
 end
 
 function nodeUtil.findVariant(node, choice)
@@ -2818,6 +2826,7 @@ M.tree_power_partition = function(p)
 					end
 				end
 			end
+			if not hidden and nodeUtil.variantHidden(build.spec, node) then hidden = true end
 			if not hidden then
 				local dist = node.pathDist or 1000
 				-- PoE1 PowerBuilder scores an open mastery at its plain path distance.
@@ -3798,6 +3807,33 @@ M.unequip_item = function(p)
 	return M.equip_item({ slot = p and p.slot, itemId = 0 })
 end
 
+M.move_item = function(p)
+	ensureBuild()
+	local tab = build.itemsTab
+	local item = tab.items[tonumber(p and p.itemId) or -1]
+	if not item then error("unknown item id", 0) end
+	local to = tab.slots[itemUtil.resolveSlotName(p.to) or ""]
+	if not to then error("unknown slot", 0) end
+	if not tab:IsItemValidForSlot(item, to.slotName) then error(item.name .. " does not fit " .. to.slotName, 0) end
+	if p.copy then
+		local copy = new("Item"):Item(item:BuildRaw())
+		if not copy.base then error("could not copy " .. item.name, 0) end
+		tab:AddItem(copy, true)
+		itemUtil.fillSlot(to, copy.id)
+	else
+		local from = type(p.from) == "string" and tab.slots[itemUtil.resolveSlotName(p.from) or ""] or nil
+		local held = tab.items[to.selItemId or 0]
+		itemUtil.fillSlot(to, item.id)
+		if from and from ~= to and from.selItemId == item.id then
+			local back = held and held ~= item and tab:IsItemValidForSlot(held, from.slotName) and held.id or 0
+			itemUtil.fillSlot(from, back)
+		end
+	end
+	tab:AddUndoState()
+	refresh()
+	return M.list_slots()
+end
+
 M.set_slot_active = function(p)
 	ensureBuild()
 	local slot = build.itemsTab.slots[itemUtil.resolveSlotName(p and p.slot) or ""]
@@ -4198,6 +4234,33 @@ function gemUtil.imbuable(gemData)
 	if not ge or ge.hideFromGemList or not ge.support then return false end
 	if (gemData.tagString or ""):match("Exceptional") or (ge.legacy and ge.plusVersionOf) then return false end
 	return not gemData.secondaryGrantedEffect or gemData.secondaryGrantedEffect.support == true
+end
+
+-- A meta skill holds the other skills of its group through the hidden support it adds (CalcSetup's additionalGrantedEffects).
+function gemUtil.metaSupports(group)
+	local out = {}
+	for _, gem in ipairs(group and group.gemList or {}) do
+		local gd = gem.gemData or (gem.skillId and data.skills[gem.skillId] and data.gems[data.gemForSkill[data.skills[gem.skillId]]])
+		local ge = gd and gd.grantedEffect
+		if ge and ge.skillTypes and ge.skillTypes[SkillType.Meta] then
+			for _, extra in ipairs(gd.additionalGrantedEffects or {}) do
+				if extra.support then out[#out + 1] = extra end
+			end
+		end
+	end
+	return out
+end
+
+function gemUtil.metaHolds(supports, ge)
+	if ge.cannotBeSupported then return false end
+	local types = ge.skillTypes or {}
+	for _, s in ipairs(supports) do
+		if not (s.excludeSkillTypes[1] and calcLib.doesTypeExpressionMatch(s.excludeSkillTypes, types))
+			and (not s.requireSkillTypes[1] or calcLib.doesTypeExpressionMatch(s.requireSkillTypes, types, not s.ignoreMinionTypes and ge.minionSkillTypes or nil)) then
+			return true
+		end
+	end
+	return false
 end
 
 -- GemSelectControl:FilterSupport: the Skills tab's legacy and support type options.
@@ -4723,6 +4786,8 @@ M.gem_search = function(p)
 	local dpsCache = (p.sortByDps and group) and gemUtil.gemDpsFor(group, groupIndex) or nil
 	local mercSupports = group and group.mercenary and (activeSkill and activeSkill.activeEffect.grantedEffect.mercenarySupports or {})
 	local granted = group and group.source ~= nil
+	local metaSupports = gemUtil.metaSupports(group)
+	local holdsSkills = #metaSupports > 0
 	local out = array({})
 	local total = 0
 	for gemId, gemData in pairs(data.gems) do
@@ -4731,7 +4796,7 @@ M.gem_search = function(p)
 		if mercSupports then
 			offered = ge and gemData.mercenary and (not ge.support or isValueInArray(mercSupports, gemData.grantedEffectId) ~= nil)
 		else
-			offered = ge and not ge.hidden and (ge.support or not (ge.fromItem or ge.fromTree or granted))
+			offered = ge and not ge.hidden and (ge.support or not (ge.fromItem or ge.fromTree or (granted and not holdsSkills)))
 				and gemUtil.passesTypeFilter(gemData, build.skillsTab, p.imbued and not IS_POE2)
 		end
 		if offered then
@@ -4741,6 +4806,8 @@ M.gem_search = function(p)
 			if match and support and activeSkill then
 				local ok, s = pcall(calcLib.canGrantedEffectSupportActiveSkill, ge, activeSkill, p.imbued == true)
 				valid = (ok and s) and true or false
+			elseif match and not support and holdsSkills then
+				valid = gemUtil.metaHolds(metaSupports, ge)
 			end
 			if match and (p.onlySupports == nil or support == p.onlySupports) and (not p.imbued or gemUtil.imbuable(gemData))
 				and (valid or not p.validOnly) then
@@ -4768,7 +4835,7 @@ M.gem_search = function(p)
 	end
 	local function rank(row)
 		if not activeSkill then return row.support and 2 or 1 end
-		if row.support then return row.valid and 1 or 3 end
+		if row.support or holdsSkills then return row.valid and 1 or 3 end
 		return 2
 	end
 	table.sort(out, function(a, b)
