@@ -382,11 +382,12 @@ fn defs_poe2_engine() -> Vec<ToolDef> {
         ro("list_classes", "Every class and its ascendancies with ids for select_class.", none()),
         rw(
             "select_class",
-            "Change class and/or ascendancy. Omit an id to leave it unchanged. A class whose start is not connected to the allocated tree drops the nodes it cannot reach, so that is refused unless `reset_tree` is true; `nodesDropped` says how many went. An invalid id leaves the build untouched.",
+            "Change class and/or ascendancy. Omit an id to leave it unchanged. A class whose start is not connected to the allocated tree drops the nodes it cannot reach, so that is refused unless `connect_path` (allocate the shortest path to the new start first; `nodesConnected` says how many nodes it took) or `reset_tree` is true; `nodesDropped` says how many went. An invalid id leaves the build untouched.",
             obj(
                 json!({
                     "class_id": prop("integer", "Class id from list_classes"),
                     "ascend_class_id": prop("integer", "Ascendancy id from list_classes (0 for none)"),
+                    "connect_path": prop("boolean", "Allocate the shortest path from the new class start to the tree, so the tree is kept"),
                     "reset_tree": prop("boolean", "Allow a class change that resets the tree"),
                 }),
                 &[],
@@ -866,7 +867,7 @@ const POE1_TEXT: &[(&str, &str)] = &[
     ("get_items", "Every visible equipment, flask and jewel slot with the item in it (if any). Hidden and inactive slots are left out. Flask slots carry `active`: PoB applies the flask's effect only while it is true (set_flask_active). Pass `slot` for that item's base, mod lines, requirements and the lines PoB cannot calculate."),
     ("set_flask_active", "Turn an equipped flask on or off, like the checkbox beside its slot in PoB's Items tab. PoB applies its effect only while it is active, and a build can arrive with all of them off. To compare two flasks, equip each and turn it on."),
     ("list_classes", "Every class and its ascendancies, and the bloodlines (`secondaryAscendancies`), with ids for select_class."),
-    ("select_class", "Change class, ascendancy and/or bloodline. Omit an id to leave it unchanged. A class whose start is not connected to the allocated tree drops the nodes it cannot reach, so that is refused unless `reset_tree` is true; `nodesDropped` says how many went. An invalid id leaves the build untouched."),
+    ("select_class", "Change class, ascendancy and/or bloodline. Omit an id to leave it unchanged. A class whose start is not connected to the allocated tree drops the nodes it cannot reach, so that is refused unless `connect_path` (allocates the shortest path to the new start; `nodesConnected` counts it) or `reset_tree` is true; `nodesDropped` says how many went. An invalid id leaves the build untouched."),
     ("list_bases", "Item bases of one type with the numbers that decide between them: weapon damage, attack rate and crit; armour, evasion and energy shield; requirements (`req` and `short_by`); implicit. `type` is a family (Boots, Helmet, Ring, Two Hand Mace) or a typed list (Boots: Armour); omit it for the list of types. **Bases above the open build's level are excluded by default** — pass max_level 0 to see all."),
 ];
 
@@ -1580,7 +1581,7 @@ pub(crate) fn run_tool(ctx: &ToolContext, name: &str, args: &JsonObject) -> Resu
             if class_id.is_none() && ascend.is_none() && bloodline.is_none() {
                 return Err(ToolError::Invalid("class_id, ascend_class_id or secondary_ascend_class_id is required".into()));
             }
-            let mut params = json!({ "classId": class_id, "ascendClassId": ascend, "strict": true, "resetTree": arg_bool(args, "reset_tree") });
+            let mut params = json!({ "classId": class_id, "ascendClassId": ascend, "strict": true, "resetTree": arg_bool(args, "reset_tree"), "connectPath": arg_bool(args, "connect_path") });
             if let Some(id) = bloodline {
                 params["secondaryAscendClassId"] = json!(id);
             }

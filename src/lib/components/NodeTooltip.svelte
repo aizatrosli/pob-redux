@@ -99,11 +99,14 @@
   {:else if node.isVariant && node.options && showMastery}
     <div class="tip-opts">
       <div class="dim">{m.tree_option_choices()}</div>
-      {#each node.options as o (o.name)}
+      {#each node.options as o, i (i)}
         <div class="tip-opt">{gameLocale.passive(o.name)}</div>
         {#each o.stats as s}<div class="tip-stat">{@render line(s)}</div>{/each}
       {/each}
     </div>
+  {/if}
+  {#if node.reminder}
+    <div class="tip-reminder">{#each node.reminder as r (r)}<div>{r}</div>{/each}</div>
   {/if}
   {#if node.flavour}
     <div class="tip-flav">{gameLocale.passiveFlavour(node.flavour).replaceAll("\\n", "\n")}</div>
@@ -135,7 +138,7 @@
   {/if}
   <div class="tip-foot num">
     {@render foot?.()}
-    <span class="dim">#{node.id}</span>
+    {#if node.id > 0}<span class="dim">#{node.id}</span>{/if}
   </div>
 </div>
 
@@ -238,6 +241,11 @@
   }
   .tip-stat .rarity[data-rarity="MAGIC"] {
     color: var(--c-magic);
+  }
+  .tip-reminder {
+    margin-top: 6px;
+    color: var(--fg-3);
+    font-size: var(--fs-xs);
   }
   .tip-flav {
     margin-top: 6px;

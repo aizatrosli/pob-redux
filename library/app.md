@@ -37,6 +37,12 @@ macOS.
   puts it back, and it reopens on the next start if it was open.
 - **Status bar** at the bottom: engine state, PoB version, the latest error or notice, the
   **Assistant** icon (Ctrl+L) and a Discord link.
+- **Toasts** at the bottom right. On Windows, if the window's web view crashes, the window reloads
+  itself with the build still open and says "The window crashed and was reloaded", with **Open
+  diagnostics** for a report (when Windows blocked a file from loading into the window, the toast
+  names it); a second crash within two minutes stays on the error page. When Microsoft WebView2 has
+  stopped updating, "WebView2 is out of date" offers **Get WebView2**; closing it hides it until
+  the version changes.
 - **Search** (Ctrl+K) finds commands, passives, items, skills, config options, calculations and
   saved builds. Its last entry sends the typed text to the assistant.
 
@@ -201,7 +207,7 @@ changes a page. The sidebar stays on the left unless the page holds the whole si
   expand it in place (the arrow keys also expand and collapse), double-click or Enter opens it.
   Expanded folders are remembered. While a filter is on, only folders with matches show, already
   expanded. In a subfolder the title is a path (Builds / a / b); click a part to go back up.
-  Right-click a build for Open build, Show in folder, Rename, Move to folder, Duplicate (makes
+  Right-click a build for Open build, Copy code, Show in folder, Rename, Move to folder, Duplicate (makes
   "name copy" in the same folder and asks for a new name) and Delete. Right-click a Build Planner
   file for Open as a new build, Show in folder, Rename and Set author.
   Right-click a folder for Open folder, New build, Show in folder, Rename and Delete (only an empty
@@ -216,12 +222,17 @@ changes a page. The sidebar stays on the left unless the page holds the whole si
   anoint when the file has an amulet. Bind Spectre opens as PoB's spectre gem, and a gem tier PoB
   has no data for yet as the tier below; the import warnings say so.
   A league under "Characters" lists its characters (class art, name, ascendancy, level); click
-  one to see it on the right, double-click or Enter imports it as a new build.
+  one to see it on the right, double-click or Enter imports it as a new build. The character the
+  open build came from is marked "Current", and for it double-click or Enter updates the open build
+  instead, which keeps its config, notes and other settings.
 - Right: a selected character shows **Import as a new build** and, when a build is open, "Update
   the open build" with checkboxes for the passive tree and jewels and for items and skills, then
-  **Update**.
+  **Update**, followed by **Undo**. For the "Current" character, **Update** is the main button and
+  **Import as a new build** comes after it. A new build starts with default config.
 - Right: details of the selected build: Life, energy shield, effective HP and DPS as saved in the
-  file, **Open build**, **Rename**, **Move to folder**, **Duplicate**, **Show in folder** and **Delete**. A Build
+  file, **Open build**, a Share row with **Copy code** and **Link** that share the saved file without
+  opening it, then **Rename**, **Move to folder**, **Duplicate**, **Show in folder** and **Delete**. Save
+  and export need the build open. With nothing open or selected, the panel shows the Save, Share and Export rows greyed out under "Open a build to save, share or export it." A Build
   Planner file offers **Open as a new build** (the file stays unchanged), **Rename** and **Set
   author**. With no build selected, or the open build selected, it shows the current build:
   **Close build** (top right; the same as the sidebar menu item), rename, author, **Save** (Ctrl+S), **Save as…** (Ctrl+Shift+S), **Copy code**, **Link** (uploads
@@ -253,12 +264,15 @@ changes a page. The sidebar stays on the left unless the page holds the whole si
 ### Overview
 
 The top section shows the ascendancy's art behind the character name, the level and class line
-(click it to change ascendancy), the main skill with its gem icon (hover for the gem tooltip, click to open it in Skills),
+(click it to change class or ascendancy), the main skill with its gem icon (hover for the gem tooltip, click to open it in Skills),
 headline DPS and effective HP. Under them, four short lists: speed, crit chance, crit multiplier and hit
 chance; life, energy shield, mana, spirit (PoE2), and Rage (current / maximum), Darkness or Runic Ward when the build has them;
 fire, cold, lightning and chaos resistance; armour, evasion, life regen, energy shield regen and mana regen (armour,
 evasion and ES regen only when above 0). When the main skill is a minion skill, the headline DPS falls back to the
-minion's DPS and the first list shows the minion's speed, crit and hit chance. **Choose stats** at the top right
+minion's DPS and the first list shows the minion's speed, crit and hit chance. The class line's dialog has a
+**Class** dropdown that changes the base class of the open build: a class that shares the start, or whose start the
+tree already reaches, keeps every passive; one that starts elsewhere shows two choices, connect a path to its start
+(it names the extra points) or reset the tree. A class change always refunds the ascendancy points. **Choose stats** at the top right
 edits the four lists: remove a stat with its x, drag it by its name to reorder or move it to another
 list (Alt+arrow keys with the name focused), **Add stat** picks from PoB's sidebar stats that this build has (at most six
 per list), **Reset** returns a list to the default, and **Done** ends editing. A picked stat shows even at 0. The choice
@@ -284,7 +298,7 @@ app remembers which are collapsed. To move a panel, drag its header, or focus th
   tree (green to add, red to remove; in PoE1 a mastery's tooltip and effect picker show the effect the
   compared tree takes); in PoE2, **Allocate into** All, I or II for weapon sets; the
   ascendancy button (shows the current ascendancy, or "Choose ascendancy"; click it to change
-  ascendancy, the same dialog as on Overview, and the tree then centres on the new ring); the
+  class or ascendancy, the same dialog as on Overview, and the tree then centres on the new ring); the
   level box with **auto**; points used; the search box (Enter jumps); three view icons: centre on the
   class start (h), centre on the ascendancy ring (a; greyed out until an ascendancy is chosen) and
   **Fit** (f); **Undo**, **Redo**; the tree link menu (**Import link** for a pathofexile.com tree URL,
@@ -320,6 +334,15 @@ app remembers which are collapsed. To move a panel, drag its header, or focus th
   A choose-one node on the path to another node takes its first option. Nodes that belong to one option
   (the Master at Arms Warband notables after Lessons in War) show only when that option is picked;
   before a pick, blank placeholder nodes stand in for them.
+- Campaign rewards (PoE2 1.0): the rewards the campaign gives sit around the class start as free nodes,
+  as in the game. Click one to take it; it costs no passive point, and its tooltip says where the game
+  gives it. A reward with a choice (the tattoos, Venom Draught, the Clan Relics and others) opens the
+  same option menu as a choose-one node; right-click a taken one to change its choice. Importing a character
+  takes the rewards and choices it earned. **Reset** keeps the rewards. A build saved before this takes
+  the rewards its Quest Rewards config had on, once; on a 1.0 tree those config options are hidden.
+- Prospero's Coin sockets (PoE2 Assassin): two coin sockets sit under Prospero's Blade, as in the game. They
+  light up once the Blade is allocated. Click one to pick a coin from the build's items, remove the one in it,
+  or go to Items to add one; hovering shows the socketed coin. They are the Items view's Prospero's Coin slots.
 - Attribute keys (as in Path of Building): hold 1 or I (Intelligence), 2 or S (Strength) or 3 or D
   (Dexterity) while clicking or right-clicking an attribute node to allocate it as that attribute, or
   to switch an allocated one. Attribute nodes along the traced path get the held attribute too. The
@@ -352,14 +375,16 @@ one lists the items, passives and skills that grant it, in place of the gem tabl
 takes no gems and cannot be deleted. A weapon's default attack (Mace Strike, Bow Shot) carries the
 granted mark, and selecting it names the weapon. The right side edits the selected group: label,
 Full DPS and Enabled checkboxes, the skill's options (skill part, stages, minion, minion skill), and
-the gem table, with each gem's icon. For Raise Spectre (and Companion in PoE2) the **Minion**
+the gem table, with each gem's icon. In a group an item or a passive grants, the skill's own level and quality
+boxes are locked: the source sets them, and an item passes its quality to the skill it grants. For Raise Spectre (and Companion in PoE2) the **Minion**
 row has **Manage spectres…** (or **Manage beasts…**), which opens the build's library: add monsters
 from the left list, remove them from the right, then **Save**. A gem can only use a monster that is
 in the library. The gem adder
 ("Add a gem…") lists every gem that matches, with a **Valid only** toggle (on by default) that hides
 supports that cannot apply to the group's skill, and a **DPS** button that scores each support for
-the selected skill. The toolbar's support filters (support type, legacy gems) also apply to it. It
-lists the supports that can apply to the group's skill first, then active gems (for meta gems and
+the selected skill. Hovering a gem in the list shows its tooltip at the level and quality it would
+be added at; a support that cannot apply says so at the bottom. The toolbar's support filters
+(support type, legacy gems) also apply to it. It lists the supports that can apply to the group's skill first, then active gems (for meta gems and
 gem swaps), then supports that cannot apply; an empty group lists active gems first. In a group with a
 meta skill, the skills it can hold sort with the supports, and "Valid only" hides the rest. A group
 granted by an item or a passive lists supports only, unless its skill is a meta skill such as the

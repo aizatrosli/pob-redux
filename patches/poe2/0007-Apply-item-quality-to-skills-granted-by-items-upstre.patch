@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: lyy26299 <2629900951@qq.com>
+Date: Sun, 1 Nov 2026 19:59:27 +0800
+Subject: [PATCH] Apply item quality to skills granted by items (upstream PR
+ #2577)
+
+Skills granted by items take the source item's quality, so a Shrine Sceptre's quality reaches its Purity skill. From PathOfBuilding-PoE2 PR #2577 (commit 1b84a9878) without its spec change.
+---
+ src/Modules/CalcSetup.lua | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/Modules/CalcSetup.lua b/src/Modules/CalcSetup.lua
+index 4bf152b23..4cef439c8 100644
+--- a/src/Modules/CalcSetup.lua
++++ b/src/Modules/CalcSetup.lua
+@@ -2032,7 +2032,7 @@ function calcs.initEnv(build, mode, override, specEnv)
+ 				activeGemInstance.skillId = grantedSkill.skillId
+ 				activeGemInstance.gemId = nil
+ 				activeGemInstance.level = grantedSkill.level
+-				activeGemInstance.quality = 0
++				activeGemInstance.quality = grantedSkill.sourceItem and grantedSkill.sourceItem.quality or 0
+ 				activeGemInstance.enabled = true
+ 				activeGemInstance.count = 1
+ 				activeGemInstance.corrupted = false
+-- 
+2.56.1.windows.1
+

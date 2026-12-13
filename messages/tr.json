@@ -727,13 +727,13 @@
   "char_ascendancy": "Yükseliş",
   "char_apply": "Uygula",
   "char_new_title": "Yeni build",
-  "char_asc_title": "Yükselişi değiştir",
+  "char_asc_title": "Sınıf ve yükseliş",
   "char_start": "Başla",
   "char_choose_class": "Bir sınıf seçin",
   "char_choose_class_hint": "Yükselişlerini görmek için başlangıç sınıfını seçin.",
   "char_base_class": "Temel sınıf",
   "char_preview": "{version} önizleme",
-  "ov_asc_title": "Yükselişi değiştir. Mevcut yükselişteki puanlar iade edilir.",
+  "ov_asc_title": "Sınıfı veya yükselişi değiştir",
   "char_refund": [
     {
       "declarations": [
@@ -748,6 +748,21 @@
         "countPlural=one": "{name} içindeki {count} puan iade edilir.",
         "countPlural=*": "{name} içindeki {count} puan iade edilir."
       }
+    }
+  ],
+  "char_class_apart": "{name}, ağacın başka bir bölümünde başlar.",
+  "char_connect_path": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "Başlangıcına bir yol bağla: {count} ek puan", "countPlural=*": "Başlangıcına bir yol bağla: {count} ek puan" }
+    }
+  ],
+  "char_reset_tree": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "Ağacı sıfırla: {count} puan iade edilir", "countPlural=*": "Ağacı sıfırla: {count} puan iade edilir" }
     }
   ],
   "view_builds": "Build'ler",
@@ -800,6 +815,10 @@
   "titlebar_maximize": "Büyüt",
   "titlebar_close": "Kapat",
   "status_engine": "motor {state}",
+  "status_engine_booting": "başlatılıyor",
+  "status_engine_ready": "hazır",
+  "status_engine_error": "hata",
+  "status_engine_stopped": "durduruldu",
   "status_boot_ms": "{ms} ms başlatma",
   "status_workers_title": "Düğüm gücü ve taş DPS puanlamasını paylaşan ek PoB motorları",
   "status_dismiss": "Kapat",
@@ -1437,6 +1456,7 @@
   "skills_enabled": "Etkin",
   "skills_count": "Sayı",
   "skills_count_title": "Bu eşyadan gelen yeteneğin kaç kopyası hesaba katılsın",
+  "skills_gem_set_by_source": "Bu yeteneğin seviyesini ve kalitesini, yeteneği veren eşya veya pasif belirler",
   "skills_delete_group": "Grubu sil",
   "skills_delete_group_title": "Bu yuva grubunu silin. Kısayol: listeden seçip Delete tuşuna basın.",
   "skills_delete_group_blocked": "Bu grup bir eşya veya mekanikle birlikte gelir ve silinemez; bunun yerine eşyayı değiştirin",
@@ -2019,6 +2039,13 @@
   "download_game_data_failed_detail": "Veriler indirilene kadar Zamansız Mücevherler pasifleri değiştirmez.",
   "download_retry": "Yeniden dene",
   "download_dismiss": "Kapat",
+  "webview_crash_title": "Pencere çöktü ve yeniden yüklendi",
+  "webview_crash_detail": "Build hâlâ açık. Bu durum tekrarlanırsa bir tanılama raporu kaydedip hata bildiriminize ekleyin.",
+  "webview_crash_blocked": "Build hâlâ açık. Windows, {file} dosyasının pencereye yüklenmesini engelledi. Güvenlik programları ve ekran üstü katman programları bu tür dosyalar ekler.",
+  "webview_crash_report": "Tanılamayı aç",
+  "webview_old_title": "WebView2 güncel değil",
+  "webview_old_detail": "Uygulama Microsoft WebView2 içinde çalışır; bu bilgisayardaki {version} sürümü artık güncelleme almıyor. Eski sürümler çökmelere veya uygulamanın hatalı görüntülenmesine yol açabilir.",
+  "webview_old_get": "WebView2 edin",
   "tree_version_banner": "Bu ağaç Pasif Yetenek Ağacı {current} sürümünü kullanıyor; oyunun güncel sürümü {latest}. Dönüştürme eski ağacı ayrı bir ağaç olarak korur; artık bulunmayan pasifler kaldırılır.",
   "tree_convert_one": "Bu ağacı dönüştür",
   "tree_convert_all": "Tümünü dönüştür",
@@ -2564,6 +2591,7 @@
   "builds_copy_name": "{name} kopyası",
   "builds_planner_menu": "Planlayıcı dosyası işlemleri",
   "builds_details": "Build ayrıntıları",
+  "builds_idle_hint": "Kaydetmek, paylaşmak veya dışa aktarmak için bir build açın.",
   "builds_level": "Seviye {level}",
   "builds_open_hint": "Ayrıntıları görmek için tıklayın. Açmak için çift tıklayın veya Enter tuşuna basın.",
   "builds_open_mark": "Geçerli",
@@ -2578,12 +2606,12 @@
   "builds_no_characters": "Bu hesapta karakter yok.",
   "builds_no_match_characters": "Bu filtrelerle eşleşen karakter yok.",
   "builds_char_hint": "Ayrıntıları görmek için tıklayın. Yeni build olarak içe aktarmak için çift tıklayın veya Enter tuşuna basın.",
+  "builds_char_hint_open": "Açık build bu karakterden oluşturuldu. Koşullarını koruyarak güncellemek için çift tıklayın veya Enter tuşuna basın.",
   "builds_char_import": "Yeni build olarak içe aktar",
   "builds_char_importing": "İçe aktarılıyor…",
   "builds_char_update": "Açık build'i güncelle",
   "builds_planner_note": "Açınca burada yeni bir build oluşturulur. Dosya değişmeden kalır.",
   "builds_delete_confirm": "{name} silinsin mi? Dosya silinecek.",
-  "builds_select_hint": "Ayrıntıları görmek için bir build seçin.",
   "builds_show": "Göster",
   "import_top_level": "(en üst düzey)",
   "import_new_folder_option": "Yeni klasör…",

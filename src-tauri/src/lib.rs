@@ -42,6 +42,7 @@ mod voxcpm;
 mod voice;
 mod wake;
 mod web;
+mod webview_health;
 mod webview_keys;
 mod window_frame;
 
@@ -147,6 +148,7 @@ async fn export_diagnostics(app: tauri::AppHandle, state: State<'_, AppState>, p
         ("Safe mode", if state.session.safe_mode { "yes".into() } else { "no".into() }),
     ];
     facts.extend(diagnostics::graphics_facts(&app));
+    facts.extend(webview_health::facts(&app));
     let mut secrets = ai::stored_keys(&app);
     secrets.extend(mcp::saved_token(&app));
     secrets.extend(ggg::secrets(&app));
@@ -1388,6 +1390,7 @@ pub fn run() {
 
     let builder = tauri::Builder::default()
         .plugin(diagnostics::log_plugin())
+        .plugin(webview_health::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -1487,6 +1490,8 @@ pub fn run() {
             link_handler::link_handlers,
             link_handler::set_link_handler,
             session_info,
+            webview_health::take_webview_crash,
+            webview_health::webview_runtime,
             export_diagnostics,
             diagnostics::log_frontend,
             diagnostics::reveal_logs,

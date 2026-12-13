@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import ClassBackdrop from "./ClassBackdrop.svelte";
   import Icon from "./Icon.svelte";
-  import type { ClassInfo } from "$lib/engine.svelte";
+  import { engine, type ClassChangeCheck, type ClassInfo } from "$lib/engine.svelte";
   import { build } from "$lib/state/build.svelte";
   import { game, GAME_LABEL } from "$lib/state/game.svelte";
   import { appOptions } from "$lib/state/options.svelte";
@@ -38,10 +38,35 @@
   const classNames = $derived(classList.map((c) => c.name));
   const gameName = $derived(GAME_LABEL[game.current]);
 
+  let check = $state<ClassChangeCheck | null>(null);
+  let checking = $state(false);
+  let keep = $state<"connect" | "reset">("connect");
+  let checkSeq = 0;
+  const apart = $derived(check != null && check.classId === classId && !check.connected);
+
+  async function changeClass(id: number) {
+    const seq = ++checkSeq;
+    check = null;
+    checking = false;
+    keep = "connect";
+    pickClass(id);
+    if (!info || id === info.classId) return;
+    checking = true;
+    try {
+      const r = await engine.classChangeCheck(id);
+      if (seq !== checkSeq) return;
+      check = r;
+      if (r.pathNodes == null) keep = "reset";
+    } finally {
+      if (seq === checkSeq) checking = false;
+    }
+  }
+
   const canSubmit = $derived(
     mode === "new"
       ? classId != null
       : !!info &&
+          !checking &&
           (classId !== info.classId ||
             ascId !== info.ascendClassId ||
             secondaryId !== (info.secondaryAscendClassId ?? 0) ||
@@ -49,7 +74,9 @@
             (!auto && level !== info.level)),
   );
 
-  const refund = $derived(mode === "ascendancy" && !!info?.ascendClassName && ascId !== info.ascendClassId && info.points.ascUsed > 0);
+  const refund = $derived(
+    mode === "ascendancy" && !!info?.ascendClassName && (classId !== info.classId || ascId !== info.ascendClassId) && info.points.ascUsed > 0,
+  );
 
   type AttrKey = "str" | "dex" | "int";
   const ATTR_COLOR: Record<AttrKey, string> = {
@@ -126,7 +153,7 @@
       }
       const now = build.info;
       if (!now) return;
-      if (classId !== now.classId) await build.selectClass(classId, ascId);
+      if (classId !== now.classId) await build.selectClass(classId, ascId, undefined, keep === "connect");
       else if (ascId !== now.ascendClassId) await build.selectClass(undefined, ascId);
       if (secondaryId !== (now.secondaryAscendClassId ?? 0)) await build.selectClass(undefined, undefined, secondaryId);
       if (auto !== build.info?.levelAuto) await build.setLevelAuto(auto);
@@ -241,6 +268,32 @@
             {/each}
           </div>
         </div>
+      {/if}
+
+      {#if mode === "ascendancy"}
+        <label class="row">
+          <span class="stitle">{m.char_class()}</span>
+          <select class="select" value={classId} disabled={busy} onchange={(e) => changeClass(Number(e.currentTarget.value))}>
+            {#each classList as c (c.id)}
+              <option value={c.id}>{gameLocale.className(c.name)}</option>
+            {/each}
+          </select>
+        </label>
+        {#if apart && check && cls}
+          <div class="note apart" role="radiogroup" aria-labelledby="class-apart">
+            <p id="class-apart">{m.char_class_apart({ name: gameLocale.className(cls.name) })}</p>
+            {#if check.pathNodes != null}
+              <label class="opt">
+                <input type="radio" name="class-tree" value="connect" bind:group={keep} disabled={busy} />
+                {m.char_connect_path({ count: check.pathNodes })}
+              </label>
+            {/if}
+            <label class="opt">
+              <input type="radio" name="class-tree" value="reset" bind:group={keep} disabled={busy} />
+              {m.char_reset_tree({ count: check.used })}
+            </label>
+          </div>
+        {/if}
       {/if}
 
       {#if cls}
@@ -751,6 +804,20 @@
     border-radius: var(--r-1);
     font-size: var(--fs-sm);
     color: var(--warn);
+  }
+  .apart {
+    display: grid;
+    gap: 6px;
+  }
+  .apart p {
+    margin: 0;
+  }
+  .opt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fg-1);
+    cursor: var(--cursor-pointer, pointer);
   }
   @media (max-width: 720px) {
     .cls-grid {

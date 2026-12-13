@@ -740,18 +740,33 @@
   "char_ascendancy": "Ascendancy",
   "char_apply": "Apply",
   "char_new_title": "New build",
-  "char_asc_title": "Change ascendancy",
+  "char_asc_title": "Class and ascendancy",
   "char_start": "Start",
   "char_choose_class": "Choose a class",
   "char_choose_class_hint": "Select a starting class to view its ascendancies.",
   "char_base_class": "Base class",
   "char_preview": "{version} preview",
-  "ov_asc_title": "Change ascendancy. The points in the current one are refunded.",
+  "ov_asc_title": "Change class or ascendancy",
   "char_refund": [
     {
       "declarations": ["input count", "input name", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": { "countPlural=one": "The {count} point in {name} is refunded.", "countPlural=*": "The {count} points in {name} are refunded." }
+    }
+  ],
+  "char_class_apart": "{name} starts in another part of the tree.",
+  "char_connect_path": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "Connect a path to its start: {count} more point", "countPlural=*": "Connect a path to its start: {count} more points" }
+    }
+  ],
+  "char_reset_tree": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "Reset the tree: {count} point refunded", "countPlural=*": "Reset the tree: {count} points refunded" }
     }
   ],
   "view_builds": "Builds",
@@ -1454,6 +1469,7 @@
   "skills_enabled": "Enabled",
   "skills_count": "Count",
   "skills_count_title": "How many copies of this item-granted skill apply",
+  "skills_gem_set_by_source": "The item or passive that grants this skill sets its level and quality",
   "skills_delete_group": "Delete group",
   "skills_delete_group_title": "Delete this socket group. Shortcut: select it in the list and press Delete.",
   "skills_delete_group_blocked": "This group comes with an item or a mechanic and cannot be deleted; change the item instead",
@@ -1994,6 +2010,13 @@
   "download_game_data_failed_detail": "Timeless jewels change no passives until it downloads.",
   "download_retry": "Retry",
   "download_dismiss": "Dismiss",
+  "webview_crash_title": "The window crashed and was reloaded",
+  "webview_crash_detail": "Your build is still open. If this happens again, save a diagnostics report and attach it to a bug report.",
+  "webview_crash_blocked": "Your build is still open. Windows blocked {file} from loading into the window. Security and overlay programs add files like this one.",
+  "webview_crash_report": "Open diagnostics",
+  "webview_old_title": "WebView2 is out of date",
+  "webview_old_detail": "The app runs in Microsoft WebView2, and version {version} on this PC has stopped updating. Old versions can crash or draw the app wrong.",
+  "webview_old_get": "Get WebView2",
   "tree_version_banner": "This tree uses passive tree version {current}; the current game version is {latest}. Converting keeps the old tree as a separate spec; passives that no longer exist are dropped.",
   "tree_convert_one": "Convert this tree",
   "tree_convert_all": "Convert all",
@@ -2046,6 +2069,11 @@
   "tree_connect_path": "Connect a path instead",
   "tree_reset_and_switch": "Reset tree and switch",
   "tree_socketed": "Socketed:",
+  "tree_coin_hint": "Click to choose a coin",
+  "tree_coin_locked": "Allocate Prospero's Blade to equip a coin here",
+  "tree_coin_none": "This build has no Prospero's Coins",
+  "tree_coin_remove": "Remove coin",
+  "tree_coin_items": "Add a coin in Items",
   "tree_in_weapon_set": "Weapon set {set}",
   "tree_granted_by": "Granted by:",
   "tree_anoint": "Anoint:",
@@ -2535,6 +2563,7 @@
   "builds_copy_name": "{name} copy",
   "builds_planner_menu": "Planner file actions",
   "builds_details": "Build details",
+  "builds_idle_hint": "Open a build to save, share or export it.",
   "builds_level": "Level {level}",
   "builds_open_hint": "Click to see the details. Double-click or press Enter to open.",
   "builds_open_mark": "Current",
@@ -2549,12 +2578,12 @@
   "builds_no_characters": "No characters on this account.",
   "builds_no_match_characters": "No characters match these filters.",
   "builds_char_hint": "Click to see the details. Double-click or press Enter to import it as a new build.",
+  "builds_char_hint_open": "The open build came from this character. Double-click or press Enter to update it and keep its config.",
   "builds_char_import": "Import as a new build",
   "builds_char_importing": "Importing…",
   "builds_char_update": "Update the open build",
   "builds_planner_note": "Opening it makes a new build here. The file stays unchanged.",
   "builds_delete_confirm": "Delete {name}? This deletes the file.",
-  "builds_select_hint": "Select a build to see its details.",
   "builds_show": "Show",
   "import_top_level": "(top level)",
   "import_new_folder_option": "New folder…",

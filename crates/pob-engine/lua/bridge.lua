@@ -388,6 +388,11 @@ function gemUtil.grantedBy(group)
 	return { kind = kind, item = opt(itemName), node = opt(nodeName), slot = opt(group.slot), source = src, sources = sources }
 end
 
+-- PoB's SkillsTab isGeneratedSourceGem: the source rewrites this gem's level and quality on every calc.
+function gemUtil.isGenerated(group, index)
+	return index == 1 and (group.source or group.sourceItem or group.sourceNode) ~= nil
+end
+
 function gemUtil.sourceOf(src)
 	src = tostring(src or "")
 	local id, name = src:match("^Item:(%d+):(.+)$")
@@ -847,6 +852,20 @@ M.save_build_code = function()
 	return { code = encodeCode(build:SaveDB("code")) }
 end
 
+M.build_file_code = function(p)
+	if not p or type(p.path) ~= "string" then
+		error("params.path is required", 0)
+	end
+	local f = io.open(p.path, "r")
+	if not f then error("could not read " .. p.path, 0) end
+	local xml = f:read("*a")
+	f:close()
+	if not xml:find("<" .. (IS_POE2 and "PathOfBuilding2" or "PathOfBuilding") .. "[%s>]") then
+		error("that file is not a " .. (IS_POE2 and "Path of Exile 2" or "Path of Exile 1") .. " build", 0)
+	end
+	return { code = encodeCode(xml) }
+end
+
 M.save_build_file = function(p)
 	ensureBuild()
 	local path = p and p.path or build.dbFileName
@@ -1032,11 +1051,12 @@ M.list_stat_keys = function()
 end
 
 -- PoB ignores the <OverviewStats> section and drops it when it saves the build.
-M._overview = { COLUMNS = { "offence", "resources", "resists", "defences" }, MAX = 6 }
+M._overview = { COLUMNS = { "offence", "resources", "resists", "defences" }, MAX = 6, RENAMED = IS_POE2 and { Darkness = "Nightguard", ReservedDarkness = "ReservedNightguard" } or {} }
 
 function M._overview.clean(list)
 	local out, seen = {}, {}
 	for _, key in ipairs(type(list) == "table" and list or {}) do
+		key = M._overview.RENAMED[key] or key
 		if type(key) == "string" and (key:match("^[%w_]+$") or key:match("^Minion%.[%w_]+$")) then
 			if not seen[key] and #out < M._overview.MAX then
 				seen[key] = true
@@ -1782,13 +1802,18 @@ M.select_class = function(p)
 	if p.classId ~= nil and not (newClass and build.spec.tree.classes[newClass]) then
 		error(string.format("No class %s; list_classes gives the ids.", tostring(p.classId)), 0)
 	end
-	if p.strict and not p.resetTree and newClass and newClass ~= build.spec.curClassId and build.spec.tree.classes[newClass]
-		and not build.spec:IsClassConnected(newClass) and before > 1 then
-		error(string.format("%s starts away from the allocated tree, so the allocated nodes it cannot reach would be dropped. Pass reset_tree to do it anyway; nodesDropped then says how many went.",
+	local apart = newClass and newClass ~= build.spec.curClassId and before > 1 and not build.spec:IsClassConnected(newClass)
+	if p.strict and not p.resetTree and not p.connectPath and apart then
+		error(string.format("%s starts away from the allocated tree, so the allocated nodes it cannot reach would be dropped. Pass connect_path to allocate a path to its start first, or reset_tree to drop them; nodesDropped then says how many went.",
 			build.spec.tree.classes[newClass].name or tostring(newClass)), 0)
 	end
 	local snapshot = build:SaveDB("snapshot")
+	local connected
 	local ok, err = pcall(function()
+		if apart and p.connectPath then
+			if not build.spec:ConnectToClass(newClass) then error("no path connects the tree to that class", 0) end
+			connected = allocated() - before
+		end
 		if p.classId ~= nil and tonumber(p.classId) ~= build.spec.curClassId then
 			build.spec:SelectClass(tonumber(p.classId))
 		end
@@ -1806,8 +1831,28 @@ M.select_class = function(p)
 	build.spec:AddUndoState()
 	refresh()
 	local info = M.get_build()
-	if p.strict then info.nodesDropped = math.max(0, before - allocated()) end
+	if p.strict then info.nodesDropped = math.max(0, before + (connected or 0) - allocated()) end
+	info.nodesConnected = opt(connected)
 	return info
+end
+
+-- PoB's ConnectToClass allocates the path it finds, so it is measured on a copy of the tree.
+M.class_change_check = function(p)
+	ensureBuild()
+	local spec = build.spec
+	local classId = tonumber(p and p.classId)
+	if not (classId and spec.tree.classes[classId]) then
+		error(string.format("No class %s; list_classes gives the ids.", tostring(p and p.classId)), 0)
+	end
+	local used, ascUsed = spec:CountAllocNodes()
+	local out = { classId = classId, used = used, ascUsed = ascUsed, connected = true, pathNodes = 0 }
+	if classId == spec.curClassId or used == 0 or spec:IsClassConnected(classId) then return out end
+	out.connected = false
+	local probe = new("PassiveSpec"):PassiveSpec(build, spec.treeVersion)
+	probe.jewels = copyTable(spec.jewels)
+	probe:RestoreUndoState(spec:CreateUndoState())
+	out.pathNodes = probe:ConnectToClass(classId) and (probe:CountAllocNodes() - used) or null
+	return out
 end
 
 -- ---------------------------------------------------------------------------
@@ -1962,6 +2007,20 @@ M.get_tree_state = function()
 			}
 		end
 	end
+	local coins = array({})
+	for _, slot in ipairs(build.itemsTab.orderedSlots or {}) do
+		if slot.slotName:match("^Prospero's Coin %d+$") then
+			local ok, shown = pcall(slot.shown)
+			local item = slot.selItemId and slot.selItemId ~= 0 and build.itemsTab.items[slot.selItemId] or nil
+			coins[#coins + 1] = {
+				slot = slot.slotName,
+				shown = ok and shown and true or false,
+				itemId = item and item.id or 0,
+				name = item and item.name or null,
+				rarity = item and opt(item.rarity) or null,
+			}
+		end
+	end
 	-- Cluster jewel subgraphs (PoE1): nodes PoB generates from the socketed
 	-- jewel, absent from tree.json. Their ids start at 65536.
 	local dynamic = array({})
@@ -2077,6 +2136,7 @@ M.get_tree_state = function()
 		overrides = overrides,
 		variantHidden = variantHidden,
 		sockets = sockets,
+		coins = coins,
 		dynamicNodes = dynamic,
 		dynamicGroups = dynamicGroups,
 		rev = build.outputRevision,
@@ -2372,7 +2432,7 @@ M.node_hover = function(p)
 		end
 		path = (ok and path) or node.path or {}
 		for i, n in ipairs(path) do out.path[i] = n.id end
-		out.cost = #path
+		out.cost = node.isCampaignReward and 0 or #path
 	end
 	return out
 end
@@ -3392,7 +3452,7 @@ end
 
 M.reset_tree = function()
 	ensureBuild()
-	build.spec:ResetNodes()
+	build.spec:ResetNodes(true)
 	build.spec:AddUndoState()
 	refresh()
 	return M.get_tree_state()
@@ -5322,6 +5382,12 @@ M.set_gem = function(p)
 	local group = requireGroup(p.groupIndex)
 	local gem = group.gemList[tonumber(p.gemIndex)]
 	if not gem then error("unknown gem index", 0) end
+	if (p.level ~= nil or p.quality ~= nil) and gemUtil.isGenerated(group, tonumber(p.gemIndex)) then
+		local by = gemUtil.grantedBy(group)
+		local from = by ~= null and (by.item ~= null and by.item or by.node ~= null and by.node) or "its source"
+		error(string.format("%s comes from %s, which sets its level and quality.",
+			(gem.nameSpec or "") ~= "" and gem.nameSpec or "This skill", from), 0)
+	end
 	local was = copyTable(gem, true)
 	if p.level ~= nil then gem.level = tonumber(p.level) end
 	if p.quality ~= nil then gem.quality = tonumber(p.quality) end
@@ -14285,9 +14351,9 @@ M.set_gem_levels = function(p)
 	local cap = IS_POE2 and gearUtil.maxGemLevelFor(level) or nil
 	local changed = array({})
 	for gi, group in ipairs(build.skillsTab.socketGroupList) do
-		for _, gem in ipairs(group.gemList) do
+		for gemIndex, gem in ipairs(group.gemList) do
 			local gd = gem.gemData
-			if gd and gd.grantedEffect and (not IS_POE2 or not gd.grantedEffect.support) then
+			if gd and gd.grantedEffect and (not IS_POE2 or not gd.grantedEffect.support) and not gemUtil.isGenerated(group, gemIndex) then
 				local want
 				if IS_POE2 then
 					want = math.min(cap, gd.naturalMaxLevel or 20)
